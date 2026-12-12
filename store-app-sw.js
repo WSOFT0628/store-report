@@ -13,10 +13,12 @@ const V = '?v=' + VERSION;
 const PRECACHE = [
   './index.html',
   'css/app.css' + V,
+  'css/v84.css' + V,
   'js/profile.js' + V,
   'js/google-backup.js' + V,
   'js/app.js' + V,
   'js/cloud-sync.js' + V,
+  'js/ui-v84.js' + V,
   'vendor/xlsx-js-style-1.2.0.bundle.js',
   'vendor/jspdf-2.5.2.umd.min.js',
   'vendor/jsbarcode-3.11.6.all.min.js',

@@ -1,0 +1,164 @@
+/*
+ * v8.4.0 介面整理層
+ * 載入順序：css/app.css 之後。只放本次 UI/UX 修正，每一段都註明目的。
+ * 之後新增樣式請優先修改這裡或 app.css 中對應區塊，不要再往 app.css 尾端追加覆寫。
+ *
+ * 按鈕層級規則：
+ *   .btn-primary   主要操作（每個區塊最多一個）：品牌橘實心
+ *   .btn-secondary 次要操作：白底描邊
+ *   .btn-danger    破壞性操作：紅色描邊，一律收在「危險操作」區並經確認視窗
+ *   綠色只用於「已完成／已同步」等狀態，不再當按鈕底色
+ */
+
+/* ---------- 1. 設計變數：補齊未定義的變數（修正雲端登入卡背景透明） ---------- */
+:root {
+  --ops-card: var(--ops-surface);
+  --ops-soft: var(--ops-bg);
+  --ops-surface-soft: var(--ops-bg);
+  --v84-primary: #ee4d2d;
+  --v84-primary-dark: #cf3f22;
+  --v84-radius: 12px;
+  --v84-tap: 44px;
+}
+
+/* ---------- 2. 按鈕層級 ---------- */
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+  min-height: var(--v84-tap);
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn-primary { background: var(--v84-primary) !important; color: #fff !important; border: 1px solid var(--v84-primary) !important; }
+.btn-primary:hover { background: var(--v84-primary-dark) !important; }
+.btn-secondary { background: var(--ops-surface) !important; color: var(--ops-text) !important; border: 1px solid var(--ops-border) !important; box-shadow: none !important; }
+.btn-secondary:hover { border-color: var(--ops-muted) !important; }
+.btn-danger { background: var(--ops-surface) !important; color: var(--ops-danger) !important; border: 1px solid var(--ops-danger) !important; box-shadow: none !important; }
+
+/* 今日頁「現在應該處理」的兩顆按鈕 */
+.next-action-buttons { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#next-action-card .next-action-buttons button { margin: 0; }
+
+/* 今日常用 SOP 的「開啟資料庫」改為次要按鈕 */
+#home-knowledge-panel h3 .badge-btn { background: var(--ops-surface) !important; color: var(--ops-text) !important; border: 1px solid var(--ops-border) !important; }
+
+/* 班表頁：同步＝主要，匯入＝次要 */
+#schedule-tab .btn-sync-header { background: var(--v84-primary) !important; color: #fff !important; border: 0 !important; min-height: var(--v84-tap); border-radius: 10px; }
+#schedule-tab .schedule-import-btn { background: var(--ops-surface) !important; color: var(--ops-text) !important; border: 1px solid var(--ops-border) !important; min-height: var(--v84-tap); border-radius: 10px; font-weight: 800; }
+
+/* 報表中心：更新預覽＝主要，其餘＝次要 */
+#reports-tab .report-center-actions button { background: var(--ops-surface) !important; color: var(--ops-text) !important; border: 1px solid var(--ops-border) !important; }
+#reports-tab .report-center-actions button:first-child { background: var(--v84-primary) !important; color: #fff !important; border-color: var(--v84-primary) !important; }
+
+/* ---------- 3. 危險操作區（班表刪除） ---------- */
+.danger-zone { margin-top: 16px; border: 1px dashed var(--ops-border); border-radius: var(--v84-radius); padding: 0 12px; }
+.danger-zone > summary { cursor: pointer; list-style: none; min-height: var(--v84-tap); display: flex; align-items: center; gap: 6px; color: var(--ops-muted); font-size: 13px; font-weight: 800; }
+.danger-zone > summary::-webkit-details-marker { display: none; }
+.danger-zone > summary::after { content: '展開'; margin-left: auto; font-weight: 700; font-size: 12px; }
+.danger-zone[open] > summary::after { content: '收合'; }
+.danger-zone[open] { border-color: rgba(217,45,32,.35); }
+.danger-zone .danger-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 2px 0 12px; }
+.danger-zone .danger-actions button { flex: 1 1 180px; margin: 0; }
+.danger-zone p { margin: 0 0 10px; font-size: 12px; color: var(--ops-muted); }
+
+/* ---------- 4. 標題列：移除意義不明的「OPS」標籤，版本號改小字 ---------- */
+.main-header h1::after { content: none !important; display: none !important; }
+.main-header h1 .app-version { font-size: 11px; font-weight: 700; opacity: .65; letter-spacing: .3px; }
+
+/* ---------- 5. 快速上下按鈕：只在捲動時出現，停止約 2 秒後淡出，不再遮住內容 ---------- */
+.report-jump-controls { opacity: 0; transform: translateX(8px); transition: opacity .2s ease, transform .2s ease; }
+.report-jump-controls.is-visible { opacity: 1; transform: none; }
+.report-jump-controls:not(.is-visible) button { pointer-events: none !important; }
+.report-jump-controls button { width: 38px !important; height: 38px !important; border-width: 0 !important; background: rgba(17,35,61,.78) !important; font-size: 14px !important; }
+.report-jump-controls.at-top button:first-child,
+.report-jump-controls.at-bottom button:last-child { display: none; }
+
+/* ---------- 6. 今日頁：先看到「勤務模式＋下一步」，再看路線與提醒 ---------- */
+#today-tab .today-card { order: 2 !important; }
+#today-route-workspace { order: 3 !important; }
+#v82-alert-panel { order: 4 !important; }
+#today-route-workspace > h3 { margin-top: 6px; }
+
+/* ---------- 7. 勾選框與單選框：放大點擊範圍 ---------- */
+input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-height: 0; accent-color: var(--v84-primary); }
+#knowledge-tab label:has(> input[type="checkbox"]),
+#reports-tab label:has(> input[type="checkbox"]),
+#reports-tab label:has(> input[type="radio"]) { display: inline-flex; align-items: center; gap: 6px; min-height: var(--v84-tap); cursor: pointer; }
+
+/* ---------- 8. 手機版（≤700px） ---------- */
+@media (max-width: 700px) {
+  /* 8-1 底部導覽：前四個主頁＋「更多」，不再需要橫向滑動 */
+  .main-nav { overflow-x: hidden !important; justify-content: space-around; }
+  .main-nav .nav-btn { flex: 1 1 0 !important; min-width: 0 !important; font-size: 12px !important; }
+  .main-nav .nav-btn .nav-icon { font-size: 20px; }
+  .main-nav .nav-btn.nav-overflow { display: none !important; }
+  .main-nav .nav-btn.v84-proxy-active { opacity: 1; color: var(--v84-primary); background: rgba(238,77,45,.18); box-shadow: inset 0 0 0 1px rgba(238,77,45,.45); }
+
+  /* 8-2 「更多」頁最上方顯示被收起的頁面 */
+  #v84-more-pages { display: grid !important; }
+
+  /* 8-3 標題列：手機不顯示版本號 */
+  .main-header h1 .app-version { display: none; }
+  .main-header h1 br { display: none; }
+
+  /* 8-4 今日頁首：日期、標題、同步狀態與時鐘排成一列，縮短第一屏 */
+  #today-tab .today-hero { display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: space-between; gap: 10px; min-height: 0 !important; padding: 14px 14px 14px 16px !important; }
+  #today-tab .today-hero .today-date { font-size: 12px; margin: 0 0 2px; }
+  #today-tab .today-hero .today-title { font-size: 20px; }
+  #today-tab .today-hero .status-badge { margin-top: 6px; font-size: 11px; padding: 3px 9px; }
+  #today-tab .live-clock-box { min-width: 0 !important; width: auto !important; padding: 8px 10px !important; border-radius: 10px !important; text-align: center; flex: 0 0 auto; }
+  #today-tab .live-clock-time { font-size: 18px !important; min-height: 0 !important; letter-spacing: .5px; }
+  #today-tab .live-clock-meta { justify-content: center; font-size: 11px; }
+
+  /* 8-5 「現在應該處理」：文字在上、按鈕在下，避免文字被擠成三行 */
+  #next-action-card { flex-direction: column; align-items: stretch !important; }
+  #next-action-card .next-action-buttons { justify-content: stretch; }
+  #next-action-card .next-action-buttons button { flex: 1 1 0; }
+
+  /* 8-6 報表篩選：標籤在上、欄位在下；日期快捷鍵改成一列可橫滑 */
+  #reports-tab .report-filter-panel .filter-row { display: block !important; padding: 10px 0; }
+  #reports-tab .report-filter-panel .filter-title { width: auto !important; margin: 0 0 6px; font-size: 12px; color: var(--ops-muted); }
+  #reports-tab .report-filter-panel .filter-row:first-child .filter-content { display: flex !important; flex-wrap: wrap; gap: 6px; }
+  #reports-tab .report-filter-panel .filter-row:first-child .badge-btn { flex: 0 0 auto; min-height: 36px; padding: 6px 12px; }
+  #reports-tab .report-filter-panel input[type="date"] { flex: 1 1 130px; width: auto !important; min-height: var(--v84-tap); font-size: 14px !important; }
+  #reports-tab .report-filter-panel select { width: 100%; }
+
+  /* 8-7 字級下限 */
+  .schedule-grid { font-size: 12px; }
+}
+
+/* 「更多」頁的收起頁面捷徑，桌機不顯示 */
+#v84-more-pages { display: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+#v84-more-pages button { min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--ops-border); border-radius: var(--v84-radius); background: var(--ops-surface); color: var(--ops-text); font-weight: 800; font-size: 15px; cursor: pointer; }
+#v84-more-pages button span { font-size: 20px; }
+
+/* ---------- 9. 桌機版：今日頁卡片間距 ---------- */
+@media (min-width: 901px) {
+  #today-tab .today-card,
+  #today-route-workspace,
+  #v82-alert-panel { margin-top: 18px; }
+}
+
+/* ---------- 10. 動態偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ---------- 11. 今日頁指揮卡：只有「開始今日勤務」是主要按鈕 ---------- */
+#duty-command .duty-command-actions button:not(.main) { background: var(--ops-surface) !important; color: var(--ops-text) !important; border: 1px solid var(--ops-border) !important; box-shadow: none !important; }
+#duty-command .duty-command-actions .quick-support-btn { color: var(--v84-primary) !important; border-color: rgba(238,77,45,.45) !important; }
+
+/* ---------- 12. 頁面色彩統一：篩選膠囊與日期快捷鍵改用品牌色 ---------- */
+.knowledge-filters button.active { background: var(--v84-primary) !important; border-color: var(--v84-primary) !important; color: #fff !important; }
+#reports-tab .report-filter-panel .badge-btn { background: var(--ops-surface) !important; color: var(--ops-text) !important; border: 1px solid var(--ops-border) !important; }
+#reports-tab .report-filter-panel .badge-btn:hover,
+#reports-tab .report-filter-panel .badge-btn:focus-visible { border-color: var(--v84-primary) !important; color: var(--v84-primary) !important; }
+
+/* ---------- 13. 深色模式：時鐘框不再是亮白色 ---------- */
+[data-theme="dark"] #today-tab .live-clock-box { background: var(--ops-bg) !important; border: 1px solid var(--ops-border) !important; }
+[data-theme="dark"] #today-tab .live-clock-time,
+[data-theme="dark"] #today-tab .live-clock-meta { color: var(--ops-text) !important; }

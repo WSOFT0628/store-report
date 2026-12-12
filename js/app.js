@@ -1050,7 +1050,7 @@ function renderDutyCommand(locations = []) {
   const index=locations.length?getActiveDutyStoreIndex(locations):0,store=locations[index]||'',pending=document.querySelector('#priority-task-list .priority-task:not(.done) .priority-title')?.textContent;
   meta.textContent=store?`目前門市：${getShortStoreName(store)}・${getVisitState(today,store)}`:'請先在班表安排今日門市';
   if (!locations.length) {
-    next.innerHTML=`<div><small style="color:var(--ops-muted);font-weight:800;">現在應該處理</small><strong>建立今日班表或匯入資料</strong><span style="font-size:11px;color:var(--ops-muted);">班表是首頁與回報區的勤務來源</span></div><div style="display:flex;gap:6px;"><button onclick="openTodaySchedule()">去班表 ›</button><button onclick="importBackupData()" style="background:#2878d0;">匯入資料</button></div>`;
+    next.innerHTML=`<div><small style="color:var(--ops-muted);font-weight:800;">現在應該處理</small><strong>建立今日班表或匯入資料</strong><span style="font-size:11px;color:var(--ops-muted);">班表是首頁與回報區的勤務來源</span></div><div class="next-action-buttons"><button class="btn-primary" onclick="openTodaySchedule()">去班表 ›</button><button class="btn-secondary" onclick="importBackupData()">匯入資料</button></div>`;
     return;
   }
   const action=pending||`開啟 ${getShortStoreName(store)} 回報`;
@@ -2435,56 +2435,53 @@ function loadWeekSchedule() {
   }
 }
 
-let deleteWeekConfirmTimer = null;
-function deleteCurrentWeekSchedule() {
+// v8.4.0：破壞性操作改用確認視窗（原為 3 秒內連按兩次），並明確列出影響範圍。
+async function deleteCurrentWeekSchedule() {
   const wp = document.getElementById('week-picker');
   const sundayStr = wp ? wp.value : '';
   if (!sundayStr) { showToast('⚠️ 請先選擇要刪除的週次！'); return; }
 
-  if (deleteWeekConfirmTimer) {
-    clearTimeout(deleteWeekConfirmTimer);
-    deleteWeekConfirmTimer = null;
-
-    const savedSchedule = JSON.parse(appStorage.getItem('shopee_user_schedule') || '{}');
-    const parts = sundayStr.split('-').map(Number);
-    const sunday = new Date(parts[0], parts[1] - 1, parts[2]);
-
-    let deletedCount = 0;
-    for (let i = 0; i < 7; i++) {
-      let curDate = new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + i);
-      let dateKey = formatDateISO(curDate);
-      if (savedSchedule[dateKey]) { delete savedSchedule[dateKey]; deletedCount++; }
-    }
-
-    appStorage.setItem('shopee_user_schedule', JSON.stringify(savedSchedule));
-    showToast(`🗑️ 已成功刪除 ${sundayStr} 週次 (${deletedCount} 天) 的班表！`);
-
-    updateHistoryDropdown();
-    loadWeekSchedule();
-    renderMonthView();
-    renderDayView();
-    syncScheduleToDrive();
-    return;
+  const savedSchedule = JSON.parse(appStorage.getItem('shopee_user_schedule') || '{}');
+  const parts = sundayStr.split('-').map(Number);
+  const sunday = new Date(parts[0], parts[1] - 1, parts[2]);
+  const keys = [];
+  for (let i = 0; i < 7; i++) {
+    const dateKey = formatDateISO(new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + i));
+    if (savedSchedule[dateKey]) keys.push(dateKey);
   }
+  if (!keys.length) { showToast(`${sundayStr} 當週沒有班表可刪除。`); return; }
 
-  showToast(`⚠️ 請在 3 秒內【再按一次】以確認刪除 ${sundayStr} 當週班表！`, 3000);
-  deleteWeekConfirmTimer = setTimeout(() => { deleteWeekConfirmTimer = null; }, 3000);
+  const ok = await showAppConfirm({
+    title: '刪除這一週的班表？',
+    message: `將刪除 ${sundayStr} 起當週共 ${keys.length} 天的班表，並同步到雲端。此操作無法復原。`,
+    confirmText: `刪除 ${keys.length} 天班表`, danger: true, icon: '🗑️'
+  });
+  if (!ok) return;
+
+  keys.forEach(key => delete savedSchedule[key]);
+  appStorage.setItem('shopee_user_schedule', JSON.stringify(savedSchedule));
+  showToast(`🗑️ 已刪除 ${sundayStr} 週次 (${keys.length} 天) 的班表。`);
+  updateHistoryDropdown();
+  loadWeekSchedule();
+  renderMonthView();
+  renderDayView();
+  syncScheduleToDrive();
 }
 
-let clearScheduleConfirmTimer = null;
-function clearAllScheduleData() {
-  if (clearScheduleConfirmTimer) {
-    clearTimeout(clearScheduleConfirmTimer);
-    clearScheduleConfirmTimer = null;
-    appStorage.removeItem('shopee_user_schedule');
-    showToast('🗑️ 已徹底清空所有班表歷史資料！');
-    initWeekPicker();
-    syncScheduleToDrive();
-    return;
-  }
-
-  showToast('⚠️ 請在 3 秒內【再按一次】清空按鈕以確認刪除所有班表資料！', 3000);
-  clearScheduleConfirmTimer = setTimeout(() => { clearScheduleConfirmTimer = null; }, 3000);
+async function clearAllScheduleData() {
+  const savedSchedule = JSON.parse(appStorage.getItem('shopee_user_schedule') || '{}');
+  const total = Object.keys(savedSchedule).length;
+  if (!total) { showToast('目前沒有任何班表資料。'); return; }
+  const ok = await showAppConfirm({
+    title: '清空所有歷史班表？',
+    message: `將刪除全部 ${total} 天的班表紀錄，並同步到雲端，其他裝置也會一併清空。此操作無法復原，建議先到「更多 → 系統設定 → 備份與資料」匯出備份。`,
+    confirmText: `清空全部 ${total} 天`, danger: true, icon: '⚠️'
+  });
+  if (!ok) return;
+  appStorage.removeItem('shopee_user_schedule');
+  showToast('🗑️ 已清空所有班表歷史資料。');
+  initWeekPicker();
+  syncScheduleToDrive();
 }
 
 function changeDayOffset(offset) {
@@ -3278,7 +3275,7 @@ window.onload = function() {
     initProfileUI();applyBundledStoreMasterUpdate();
     const scheduleRepaired = repairScheduleStoreNamesAndDuplicates();
     const rolledOver = handleDailyRollover();
-    applyTheme(appStorage.getItem('shopee_ui_theme') || 'light');
+    applyTheme(appStorage.getItem('shopee_ui_theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
     populateShopOptions();
     loadData(false);
     updateDraftLabels();
