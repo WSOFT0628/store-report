@@ -2,30 +2,61 @@
 
 蝦皮智取店巡店、科目回報、班表與勤務資料管理工具。
 
-**目前版本：v8.0.0（Supabase Sync）**
+**目前版本：v8.4.0**
 
 ## 線上使用
 
-https://wsoft0628.github.io/store-report/
+- 正式版：https://wsoft0628.github.io/store-report/
+- 分享版（單一檔案示範，不連雲端、不讀正式資料）：https://wsoft0628.github.io/store-report/share/
 
 ## 主要功能
 
 - 今日勤務儀表板與跨店巡店進度
 - 巡店科目 4、5、6、8、15 填表與完整回報複製
-- 班表匯入、日／月檢視及 Excel／PDF 報表
+- 班表匯入、日／週／月檢視及 Excel／PDF 報表
 - 臨時勤務支援、固定週／月勤務與異常交接
 - SOP／勤務資料庫、設備資料及 QR 管理
-- 手機快速輸入、內建計算機與離線保留
+- 手機快速輸入、內建計算機與離線使用
 - JSON 本機備份、還原與安全快照
 
-## v8.0.0 雲端架構
+## 檔案結構
 
-- 使用 Supabase 帳號密碼登入
+```
+index.html            頁面結構（HTML）
+css/app.css           主要樣式
+css/v84.css           v8.4 介面整理層（按鈕層級、手機導覽、危險操作區等）
+js/profile.js         版本號 APP_VERSION、正式／試用資料空間隔離（最先載入）
+js/google-backup.js   Google Drive 人工備份（Google 元件按需載入）
+js/app.js             主程式：回報、班表、首頁、資料庫、報表
+js/cloud-sync.js      Supabase 同步、設定中心、導覽排序
+js/ui-v84.js          手機導覽收合、快速上下按鈕
+vendor/               xlsx-js-style、jsPDF、JsBarcode（本地化，離線也能匯出）
+assets/img/           紙捲蓋 QR、預設 SOP 圖
+store-app-sw.js       離線快取 Service Worker
+share/index.html      分享版（由 tools/build-share.py 產生，請勿手動修改）
+tools/                發版與建置腳本
+```
+
+程式仍為一般 `<script>`，不需要 Node 或建置步驟，直接推到 GitHub Pages 即可上線。
+
+## 發版流程
+
+1. 修改程式並在本機用瀏覽器測試（可用 `python3 -m http.server` 開啟）。
+2. 更新版本號並重新產生分享版：
+   ```
+   python3 tools/bump-version.py 8.4.1
+   ```
+3. 一起 commit `index.html`、`js/`、`css/`、`store-app-sw.js`、`share/index.html`、`README.md`。
+
+不要再把候選版（rc／candidate）HTML 放在 repo 根目錄：GitHub Pages 會把它們公開成可登入的網址。測試請開新分支。
+
+## 雲端架構
+
+- 使用 Supabase 帳號密碼登入，不開放自行註冊
 - 管理員建立、核准並設定 Admin／Editor／Viewer 權限
-- Supabase 為日常跨裝置同步的唯一來源
-- 使用版本鎖防止不同裝置互相覆蓋
+- Supabase 為日常跨裝置同步的唯一來源，以版本鎖防止不同裝置互相覆蓋
 - 本機資料可離線使用，恢復連線後再同步
-- Google Drive 僅保留為使用者主動執行的人工備份，不再自動登入或同步
+- Google Drive 僅保留為使用者主動執行的人工備份
 
 ## 權限
 
@@ -35,14 +66,10 @@ https://wsoft0628.github.io/store-report/
 | Editor | ✅ | ✅ | — |
 | Viewer | ✅ | — | — |
 
-## 部署檔案
-
-- `index.html`：正式應用程式
-- `store-app-sw.js`：離線快取 Service Worker
+前端的權限只用來隱藏按鈕；真正阻擋寫入要靠 Supabase 資料表的 RLS 規則，調整角色時請一併確認。
 
 ## 注意事項
 
-- 不開放自行註冊，帳號由管理員建立及核准。
 - 發生資料版本差異時，請先確認本機與雲端內容再選擇，避免誤覆蓋。
 - Google Drive 不參與 Supabase 資料版本判定。
 
