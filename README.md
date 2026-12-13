@@ -2,7 +2,7 @@
 
 蝦皮智取店巡店、科目回報、班表與勤務資料管理工具。
 
-**目前版本：v8.5.1**
+**目前版本：v8.6.0**
 
 ## 線上使用
 
@@ -24,7 +24,7 @@
 index.html            頁面結構（HTML）
 css/app.css           主要樣式
 css/v84.css           v8.4 介面整理層（按鈕層級、手機導覽、危險操作區等）
-js/profile.js         版本號 APP_VERSION、正式／試用資料空間隔離（最先載入）
+js/profile.js         版本號、儲存層（IndexedDB）與啟動器；正式／試用資料空間隔離（最先載入）
 js/google-backup.js   Google Drive 人工備份（Google 元件按需載入）
 js/app.js             主程式：回報、班表、首頁、資料庫、報表
 js/cloud-sync.js      Supabase 同步、設定中心、導覽排序
@@ -57,6 +57,13 @@ tools/                發版與建置腳本
 - 門市範圍依門市資料的標籤決定（例：8 包裹重新整理＝「包裹重新分配」標籤）。公司更新門市一覽 Excel 後，從「門市管理 → 匯入門市資料 Excel」匯入即可，不必改程式。
 - 純取店自動帶「無寄件櫃」，並隱藏寄件機清空照、寄件櫃正面全景回拍。
 - 規範存於 `shopee_duty_rules_v1`，隨 Supabase 同步給所有人。App 內的規範編輯器將於下一版提供。
+
+## 本機儲存
+
+- 本機資料存在瀏覽器的 **IndexedDB**（資料庫 `store-report-app`）。wsoft0628.github.io 底下的其他專案共用同一份 localStorage（約 5 MB），所以勤務助手不再使用 localStorage 存放資料。
+- 第一次開啟 v8.6.0 時，會自動把 localStorage 裡勤務助手的資料（`shopee_`、`clock_format_`、`localonly_`）搬到 IndexedDB，確認寫入成功後才從 localStorage 刪除；其他專案的資料不受影響。
+- 瀏覽器不支援 IndexedDB 時，自動退回 localStorage。
+- 主程式由 `js/profile.js` 在資料載入完成後依序載入（`index.html` 內以 `data-src` 標記）。
 
 ## 雲端架構
 
