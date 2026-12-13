@@ -7,7 +7,6 @@
 ## 線上使用
 
 - 正式版：https://wsoft0628.github.io/store-report/
-- 分享版（單一檔案示範，不連雲端、不讀正式資料）：https://wsoft0628.github.io/store-report/share/
 
 ## 主要功能
 
@@ -33,7 +32,6 @@ js/ui-v84.js          手機導覽收合、快速上下按鈕
 vendor/               xlsx-js-style、jsPDF、JsBarcode（本地化，離線也能匯出）
 assets/img/           紙捲蓋 QR、預設 SOP 圖
 store-app-sw.js       離線快取 Service Worker
-share/index.html      分享版（由 tools/build-share.py 產生，請勿手動修改）
 tools/                發版與建置腳本
 ```
 
@@ -42,11 +40,11 @@ tools/                發版與建置腳本
 ## 發版流程
 
 1. 修改程式並在本機用瀏覽器測試（可用 `python3 -m http.server` 開啟）。
-2. 更新版本號並重新產生分享版：
+2. 更新版本號：
    ```
    python3 tools/bump-version.py 8.4.1
    ```
-3. 一起 commit `index.html`、`js/`、`css/`、`store-app-sw.js`、`share/index.html`、`README.md`。
+3. 一起 commit `index.html`、`js/`、`css/`、`store-app-sw.js`、`README.md`。
 
 不要再把候選版（rc／candidate）HTML 放在 repo 根目錄：GitHub Pages 會把它們公開成可登入的網址。測試請開新分支。
 

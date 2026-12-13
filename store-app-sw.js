@@ -58,7 +58,7 @@ self.addEventListener('fetch', event => {
 
   const isAppShell = url.pathname === scope || url.pathname === scope + 'index.html';
   if (request.mode === 'navigate') {
-    if (!isAppShell) return; // share/ 等其他頁面不混用主程式快取
+    if (!isAppShell) return; // 其他頁面不混用主程式快取
     event.respondWith(
       fetch(request)
         .then(response => {
