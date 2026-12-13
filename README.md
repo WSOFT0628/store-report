@@ -2,12 +2,11 @@
 
 蝦皮智取店巡店、科目回報、班表與勤務資料管理工具。
 
-**目前版本：v8.4.0**
+**目前版本：v8.5.0**
 
 ## 線上使用
 
 - 正式版：https://wsoft0628.github.io/store-report/
-- 分享版（單一檔案示範，不連雲端、不讀正式資料）：https://wsoft0628.github.io/store-report/share/
 
 ## 主要功能
 
@@ -29,11 +28,11 @@ js/profile.js         版本號 APP_VERSION、正式／試用資料空間隔離�
 js/google-backup.js   Google Drive 人工備份（Google 元件按需載入）
 js/app.js             主程式：回報、班表、首頁、資料庫、報表
 js/cloud-sync.js      Supabase 同步、設定中心、導覽排序
+js/duty-rules.js      勤務規範引擎：科目順序、門市範圍、項目、提醒、複製格式
 js/ui-v84.js          手機導覽收合、快速上下按鈕
 vendor/               xlsx-js-style、jsPDF、JsBarcode（本地化，離線也能匯出）
 assets/img/           紙捲蓋 QR、預設 SOP 圖
 store-app-sw.js       離線快取 Service Worker
-share/index.html      分享版（由 tools/build-share.py 產生，請勿手動修改）
 tools/                發版與建置腳本
 ```
 
@@ -42,13 +41,22 @@ tools/                發版與建置腳本
 ## 發版流程
 
 1. 修改程式並在本機用瀏覽器測試（可用 `python3 -m http.server` 開啟）。
-2. 更新版本號並重新產生分享版：
+2. 更新版本號：
    ```
    python3 tools/bump-version.py 8.4.1
    ```
-3. 一起 commit `index.html`、`js/`、`css/`、`store-app-sw.js`、`share/index.html`、`README.md`。
+3. 一起 commit `index.html`、`js/`、`css/`、`store-app-sw.js`、`README.md`。
 
 不要再把候選版（rc／candidate）HTML 放在 repo 根目錄：GitHub Pages 會把它們公開成可登入的網址。測試請開新分支。
+
+## 勤務規範
+
+科目的編號與順序、早晚班、哪些門市要做、要拍的項目、現場提醒（‼️）與複製出去的格式，都由「勤務規範」資料決定，不寫死在程式裡。
+
+- 預設為 **2026/12 新版回報順序**（15 項），生效日 2026-12-13；生效日之前的回報沿用舊規則。
+- 門市範圍依門市資料的標籤決定（例：8 包裹重新整理＝「包裹重新分配」標籤）。公司更新門市一覽 Excel 後，從「門市管理 → 匯入門市資料 Excel」匯入即可，不必改程式。
+- 純取店自動帶「無寄件櫃」，並隱藏寄件機清空照、寄件櫃正面全景回拍。
+- 規範存於 `shopee_duty_rules_v1`，隨 Supabase 同步給所有人。App 內的規範編輯器將於下一版提供。
 
 ## 雲端架構
 

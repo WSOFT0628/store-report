@@ -1740,7 +1740,13 @@ function escapeStoreHTML(value) {
 }
 
 function getStoreNameIdentity(name) {
-  return String(name || '').trim().replace(/-?智取店$/u, '').toLocaleLowerCase('zh-TW');
+  // v8.5.0：公司門市一覽的店名可能寫成「文山興隆 - 智取店」，比對時忽略空白與各種橫線。
+  return String(name || '').replace(/\s+/g, '').replace(/[－–—]/g, '-').replace(/-?智取店$/u, '').toLocaleLowerCase('zh-TW');
+}
+
+// 功能：把公司門市一覽的店名整理成系統慣用寫法（文山興隆-智取店）。
+function normalizeStoreMasterName(name) {
+  return cleanStoreMasterCell(name).replace(/\s*[-－–—]\s*/g, '-').replace(/\s+/g, '');
 }
 
 function migrateStoreNameReferences(oldName, newName) {
@@ -1920,7 +1926,7 @@ function saveStoreModalData() {
 /* v8.3.2 公司門市主檔匯入：與班表匯入分離，套用後保存勤務關聯版本。 */
 const STORE_MASTER_SNAPSHOT_KEY = 'shopee_store_master_last_snapshot';
 const STORE_MASTER_HISTORY_KEY = 'shopee_store_master_history_v1';
-const STORE_MASTER_MANAGED_TAGS = ['⭐重點店','NDD打包','FBS打包','SCS HD打包','HD上架','純取店','包裹重新分配','夜間上架','中正速配倉','👤有人店'];
+const STORE_MASTER_MANAGED_TAGS = ['⭐重點店','NDD打包','FBS打包','SCS HD打包','HD上架','純取店','包裹重新分配','夜間上架','中正速配倉','👤有人店','冷凍櫃服務店','騎樓清潔','拍貼機'];
 let pendingStoreMasterImport = null;
 
 function readStoreMasterHistory() {
@@ -2022,10 +2028,10 @@ function buildStoreMasterRecord(row, kind, sourceDate, sourceLabel, header) {
   const columns=header.map(key);
   const indexOf=pattern=>columns.findIndex(value=>pattern.test(value));
   const nameIndex=indexOf(staffed?/^有人店$/:/^智取店$/);
-  const name=cleanStoreMasterCell(row[nameIndex]);
+  const name=normalizeStoreMasterName(row[nameIndex]);
   if(!name||/^(智取店|有人店)$/.test(name))return null;
-  const fields=[['NDD打包',/^NDD打包/],['FBS打包',/^FBS打包/],['SCS HD打包',/^SCSHD打包/],['HD上架',/^HD上架/],['純取店',/^純取店/],['包裹重新分配',/^包裹重新分配/],['夜間上架',/^夜間上架/]];
-  const tags=[],managedTags=['👤有人店','中正速配倉'],taskEffectiveDates={};
+  const fields=[['NDD打包',/^NDD打包/],['FBS打包',/^FBS打包/],['SCS HD打包',/^SCSHD打包/],['HD上架',/^HD上架/],['純取店',/^純取店/],['包裹重新分配',/^包裹重新分配/],['夜間上架',/^夜間上架/],['冷凍櫃服務店',/^冷凍櫃/]];
+  const tags=[],managedTags=['👤有人店','中正速配倉','騎樓清潔','拍貼機'],taskEffectiveDates={};
   for(const [tag,pattern] of fields){
     const index=indexOf(pattern);if(index<0)continue;
     managedTags.push(tag);
@@ -2041,6 +2047,8 @@ function buildStoreMasterRecord(row, kind, sourceDate, sourceLabel, header) {
   const notes=indexOf(/^其他事項$/),address=indexOf(/^門市地址$/);
   const sourceNotes=cleanStoreMasterCell(row[notes]);
   if(sourceNotes.includes('中正速配倉'))tags.push('中正速配倉');
+  if(/騎樓/.test(sourceNotes))tags.push('騎樓清潔');
+  if(/拍貼機/.test(sourceNotes))tags.push('拍貼機');
   const record={name,address:cleanStoreMasterCell(row[address]),tags:[...new Set(tags)],managedTags,taskEffectiveDates,storeType:staffed?'staffed':'pickup',statusEvent:parseStoreMasterEvent([row[priority],sourceNotes].join(' '),sourceDate),sourceNotes,sourceUpdatedAt:sourceDate,sourceLabel};
   const primary=indexOf(/主要門市/);if(primary>=0)record.isPrimaryStore=hasStoreMasterMark(row[primary]);
   for(const [field,pattern,flag] of [['hdShelf',/^SCSHD上架櫃位$/,false],['recycleLocation',/^垃圾回收地址$/,false],['hasChecklist',/^有檢核表門市$/,true],['providesWater',/^提供飲用水$/,true],['coolingHours',/^冷氣延長時段$/,false],['routeNote',/^路線/,false]]){
@@ -2052,7 +2060,7 @@ function buildStoreMasterRecord(row, kind, sourceDate, sourceLabel, header) {
 function parseStoreMasterWorkbookRows(rows, fileName) {
   const main=rows.findIndex(row=>row.some(cell=>cleanStoreMasterCell(cell)==='智取店')&&row.some(cell=>cleanStoreMasterCell(cell)==='門市地址'));
   if(main<0)throw new Error('找不到「智取店／門市地址」欄位');
-  const staffed=rows.findIndex((row,i)=>i>main&&cleanStoreMasterCell(row[0])==='有人店');
+  const staffed=rows.findIndex((row,i)=>i>main&&row.slice(0,3).some(cell=>cleanStoreMasterCell(cell)==='有人店'));
   const sourceDate=inferStoreMasterSourceDate(fileName,rows),records=[];
   for(const row of rows.slice(main+1,staffed<0?rows.length:staffed)){const record=buildStoreMasterRecord(row,'pickup',sourceDate,fileName,rows[main]);if(record)records.push(record)}
   if(staffed>=0)for(const row of rows.slice(staffed+1)){const record=buildStoreMasterRecord(row,'staffed',sourceDate,fileName,rows[staffed]);if(record)records.push(record)}
@@ -2079,6 +2087,15 @@ function describeStoreMasterDiff(current, next) {
 }
 
 function buildStoreMasterChanges(parsed) {
+  const listed = new Set(parsed.records.map(source => getStoreNameIdentity(source.name)));
+  // v8.5.0：公司門市一覽以本轄區營運門市為準；表上沒有的門市改為停用（保留歷史紀錄）。
+  const missing = storesData.map((store, index) => ({store, index}))
+    .filter(({store}) => store.status !== 'closed' && !listed.has(getStoreNameIdentity(store.name)))
+    .map(({store, index}) => {
+      const note = `非本轄區（未列於 ${parsed.sourceLabel || '最新門市資訊'}）`;
+      const next = normalizeStoresData([{...store, status:'closed', closeDate:parsed.sourceDate, routeNote:note}])[0];
+      return { type:'close', reason:'outOfArea', index, current:store, next, fields:['狀態：停用（非本轄區）'], selected:true };
+    });
   return parsed.records.map(source => {
     const index = storesData.findIndex(store => getStoreNameIdentity(store.name) === getStoreNameIdentity(source.name));
     const current = index >= 0 ? storesData[index] : null;
@@ -2089,7 +2106,7 @@ function buildStoreMasterChanges(parsed) {
     if (source.statusEvent?.action === 'close') type = 'close';
     if (source.statusEvent?.action === 'open') type = 'open';
     return { type, index, current, next, fields, selected:true };
-  }).filter(Boolean);
+  }).filter(Boolean).concat(missing);
 }
 
 function handleStoreMasterImport(event) {
@@ -2122,12 +2139,13 @@ function renderStoreMasterPreview() {
   const summary = document.getElementById('store-master-preview-summary');
   const data = pendingStoreMasterImport;
   if (!modal || !list || !summary || !data) return;
-  const counts = {add:0,update:0,open:0,close:0};
-  data.changes.forEach(change => counts[change.type]++);
-  summary.textContent = `${data.sourceLabel}｜來源 ${data.records.length} 店｜新增 ${counts.add}、資料異動 ${counts.update}、開幕 ${counts.open}、撤店 ${counts.close}、無異動 ${data.records.length-data.changes.length}`;
+  const counts = {add:0,update:0,open:0,close:0,outOfArea:0};
+  data.changes.forEach(change => counts[change.reason === 'outOfArea' ? 'outOfArea' : change.type]++);
+  const unchanged = data.records.length - data.changes.filter(change => change.reason !== 'outOfArea').length;
+  summary.textContent = `${data.sourceLabel}｜來源 ${data.records.length} 店｜新增 ${counts.add}、資料異動 ${counts.update}、開幕 ${counts.open}、撤店 ${counts.close}、停用（非本轄區）${counts.outOfArea}、無異動 ${unchanged}`;
   list.innerHTML = data.changes.length ? data.changes.map((change,index) => {
-    const badge = {add:'新增',update:'異動',open:'開幕',close:'撤店'}[change.type];
-    const color = {add:'#2878d0',update:'#b45309',open:'#2ea44f',close:'#c62828'}[change.type];
+    const badge = change.reason === 'outOfArea' ? '停用' : {add:'新增',update:'異動',open:'開幕',close:'撤店'}[change.type];
+    const color = change.reason === 'outOfArea' ? '#5b6676' : {add:'#2878d0',update:'#b45309',open:'#2ea44f',close:'#c62828'}[change.type];
     return `<label style="display:flex;gap:9px;align-items:flex-start;padding:9px;border-bottom:1px solid var(--ops-border);cursor:pointer;">
       <input type="checkbox" class="store-master-change-cb" data-index="${index}" ${change.selected?'checked':''} style="width:auto;margin-top:3px;">
       <span style="background:${color};color:#fff;border-radius:999px;padding:2px 7px;font-size:11px;">${badge}</span>

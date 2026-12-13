@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-發版：一次更新所有版本號，並重新產生分享版。
+發版：一次更新所有版本號。
 
 用法（在 repo 根目錄）：
     python3 tools/bump-version.py 8.4.1
@@ -9,12 +9,10 @@
   - index.html 的 <title>、側欄版本、設定頁「目前版本」與所有 ?v= 快取參數
   - store-app-sw.js 的 VERSION（讓使用者裝置換新快取）
   - README.md 的「目前版本」
-接著執行 tools/build-share.py 產生 share/index.html。
 """
 import datetime
 import pathlib
 import re
-import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -41,7 +39,6 @@ def main():
     sub('index.html', r'\?v=[\d.]+"', f'?v={v}"', expect=3)
     sub('store-app-sw.js', r"const VERSION = '[\d.]+';", f"const VERSION = '{v}';")
     sub('README.md', r'\*\*目前版本：v[\d.]+\*\*', f'**目前版本：v{v}**')
-    subprocess.run([sys.executable, str(ROOT / 'tools' / 'build-share.py')], check=True)
     print(f'已更新為 v{v}，請檢查後 commit。')
 
 
