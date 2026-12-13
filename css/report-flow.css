@@ -1,0 +1,134 @@
+/*
+ * 新版巡店回報介面 v8.7.0（搭配 js/report-flow.js）
+ * #report-tab.rf-mode      一次一科模式（預設）
+ * #report-tab.rf-focus     正在填寫某一科
+ * #report-tab.rf-show-basic 展開「門市資訊／日期／班別」
+ * 切回「完整清單」時這些 class 都會移除，畫面回到原本排列。
+ */
+
+/* ---------- 隱藏與顯示 ---------- */
+#report-tab:not(.rf-mode) #rf-header,
+#report-tab:not(.rf-mode) #rf-list,
+#report-tab:not(.rf-mode) #rf-focusbar,
+#report-tab:not(.rf-mode) .rf-actions { display: none !important; }
+
+#report-tab.rf-mode .rf-hide-flow { display: none !important; }
+#report-tab.rf-mode:not(.rf-show-basic) .rf-basic-card { display: none !important; }
+#report-tab.rf-mode:not(.rf-focus) .card[data-shift],
+#report-tab.rf-mode:not(.rf-focus) .v82-photo-only-grid { display: none !important; }
+#report-tab.rf-mode.rf-focus .card[data-shift]:not(.rf-focused) { display: none !important; }
+#report-tab.rf-mode.rf-focus .v82-photo-only-grid:not(:has(.rf-focused)) { display: none !important; }
+#report-tab.rf-mode.rf-focus .card.rf-focused { display: block !important; }
+#report-tab.rf-mode.rf-focus #rf-header,
+#report-tab.rf-mode.rf-focus #rf-list,
+#report-tab.rf-mode.rf-focus .rf-route-card,
+#report-tab.rf-mode.rf-focus .rf-basic-card,
+#report-tab.rf-mode.rf-focus #v82-optional-duty-card,
+#report-tab.rf-mode.rf-focus #support-report-copy-card { display: none !important; }
+#report-tab.rf-mode:not(.rf-focus) #rf-focusbar { display: none !important; }
+#report-tab.rf-mode.rf-no-shop .rf-route-card { display: block; }
+/* 填寫時由底部按鈕確認，卡片內的確認列收起 */
+#report-tab.rf-mode.rf-focus .card.rf-focused .subject-confirm-row { display: none !important; }
+/* 底部操作列：一次一科模式用新按鈕；快捷輸入只在填寫時出現 */
+#report-tab.rf-mode .bottom-action-bar .bottom-action-main { display: none !important; }
+#report-tab.rf-mode:not(.rf-focus) .bottom-action-bar .quick-input-dock { display: none !important; }
+
+/* ---------- 本店總覽 ---------- */
+.rf-header { background: #13233A; color: #FFFFFF; border-radius: 18px; padding: 14px 16px 16px; margin: 0 0 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 24px rgba(10,25,48,.14); }
+.rf-head-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rf-store-btn { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-height: 44px; justify-content: center; min-width: 0; }
+.rf-store-name { display: block; font-size: 20px; font-weight: 900; letter-spacing: .3px; line-height: 1.3; }
+.rf-caret { font-size: 14px; opacity: .8; }
+.rf-store-sub { display: block; font-size: 13px; color: #B9C6D8; }
+.rf-icon-btn { all: unset; cursor: pointer; flex: none; width: 44px; height: 44px; border-radius: 12px; background: rgba(255,255,255,.12); display: grid; place-items: center; color: #FFFFFF; }
+.rf-icon-btn:focus-visible, .rf-store-btn:focus-visible { outline: 2px solid #FF8A65; outline-offset: 2px; }
+.rf-progress-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 700; }
+.rf-progress-row b { font-family: Inter, system-ui, sans-serif; font-size: 22px; }
+.rf-saved { font-size: 12px; font-weight: 600; color: #B9C6D8; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+.rf-progress { height: 8px; border-radius: 99px; background: rgba(255,255,255,.16); overflow: hidden; }
+.rf-progress i { display: block; height: 100%; border-radius: 99px; background: #FF7A50; transition: width .25s ease; }
+.rf-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+.rf-tools button { all: unset; cursor: pointer; box-sizing: border-box; min-height: 60px; border-radius: 12px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: #FFFFFF; text-align: center; }
+.rf-tools button svg { color: #FF9C7A; }
+.rf-tools button:focus-visible { outline: 2px solid #FF8A65; }
+
+/* 今日路線（原本的門市膠囊列）縮成一行 */
+#report-tab.rf-mode .rf-route-card { padding: 10px 12px !important; margin-bottom: 12px; }
+#report-tab.rf-mode .rf-route-card .overview-launch-btn,
+#report-tab.rf-mode .rf-route-card span[style*="font-weight: bold"] { display: none !important; }
+
+/* ---------- 科目清單 ---------- */
+.rf-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.rf-next { background: var(--ops-surface); border: 1.5px solid #FDBA9F; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.rf-next.rf-all-done { border-color: #A7D9BF; }
+.rf-next-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rf-eyebrow { font-size: 12px; font-weight: 800; color: #C2410C; letter-spacing: .5px; }
+.rf-next-status { font-size: 12px; color: var(--ops-muted); }
+.rf-next-title { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 900; color: var(--ops-text); }
+.rf-all-done .rf-next-title svg { color: #1E7F52; }
+.rf-group-title { margin: 6px 4px 0; padding: 0; border: 0; font-size: 13px; font-weight: 800; color: var(--ops-muted); }
+.rf-group { background: var(--ops-surface); border: 1px solid var(--ops-border); border-radius: 16px; overflow: hidden; }
+.rf-row { all: unset; cursor: pointer; box-sizing: border-box; width: 100%; min-height: 58px; padding: 8px 12px; display: flex; align-items: center; gap: 10px; color: var(--ops-text); }
+.rf-row + .rf-row { border-top: 1px solid var(--ops-border); }
+.rf-row:focus-visible { outline: 2px solid var(--v84-primary, #EE4D2D); outline-offset: -2px; }
+.rf-row > svg { flex: none; color: var(--ops-muted); }
+.rf-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rf-row-title { font-size: 15px; font-weight: 800; }
+.rf-row-sub { font-size: 12px; color: var(--ops-muted); }
+.rf-no { flex: none; display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; box-sizing: border-box; border-radius: 8px; background: #13233A; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 14px; font-weight: 800; }
+[data-theme="dark"] .rf-no { background: #2B3F5C; }
+.rf-mark { flex: none; width: 22px; height: 22px; border-radius: 50%; box-sizing: border-box; border: 2px solid #C5CCD6; display: grid; place-items: center; }
+.rf-mark-done { border: 0; background: #1E7F52; color: #FFFFFF; }
+.rf-mark-done svg { width: 14px; height: 14px; stroke-width: 3; }
+.rf-mark-doing { border-color: #EE4D2D; background: conic-gradient(#EE4D2D 0 50%, transparent 50% 100%); }
+.rf-mark-warn { border-color: #B45309; background: #FEF3C7; }
+
+/* ---------- 填寫單一科目 ---------- */
+.rf-focusbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 6px 8px; border-radius: 14px; background: #13233A; color: #FFFFFF; box-shadow: 0 6px 18px rgba(10,25,48,.18); }
+.rf-back { all: unset; cursor: pointer; min-height: 44px; padding: 0 10px 0 2px; display: flex; align-items: center; gap: 2px; font-size: 15px; font-weight: 800; }
+.rf-back:focus-visible { outline: 2px solid #FF8A65; border-radius: 10px; }
+.rf-focus-pos { flex: 1; text-align: center; font-size: 13px; color: #B9C6D8; }
+.rf-focus-state { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.12); white-space: nowrap; }
+.rf-focus-state.rf-state-done { background: #1E7F52; }
+.rf-focus-state.rf-state-warn { background: #B45309; }
+#report-tab.rf-mode.rf-focus .card.rf-focused { border-radius: 18px; }
+#report-tab.rf-mode.rf-focus .card.rf-focused h3 { font-size: 20px; }
+#report-tab.rf-mode.rf-focus .card.rf-focused input[type="text"],
+#report-tab.rf-mode.rf-focus .card.rf-focused input[type="number"],
+#report-tab.rf-mode.rf-focus .card.rf-focused input[type="time"],
+#report-tab.rf-mode.rf-focus .card.rf-focused select { min-height: 52px; font-size: 18px; border-radius: 12px; }
+
+/* ---------- 底部按鈕 ---------- */
+.rf-actions { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
+.rf-actions button { min-height: 50px; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; min-width: 0; }
+.rf-actions .rf-btn-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-actions button svg { flex: none; }
+.rf-primary { background: var(--v84-primary, #EE4D2D) !important; color: #FFFFFF !important; border: 1px solid var(--v84-primary, #EE4D2D) !important; }
+.rf-next .rf-primary, .rf-all-done .rf-primary { min-height: 50px; border-radius: 12px; font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.rf-secondary { background: var(--ops-surface) !important; color: var(--ops-text) !important; border: 1px solid var(--ops-border) !important; }
+.rf-muted { background: var(--ops-bg) !important; color: var(--ops-muted) !important; border: 1px solid var(--ops-border) !important; }
+.rf-actions button:disabled { opacity: .45; cursor: not-allowed; }
+@media (min-width: 901px) {
+  #report-tab .report-action-column .rf-actions { grid-template-columns: 1fr; padding: 12px; }
+  #report-tab .report-action-column .rf-actions .rf-primary { order: -1; }
+}
+
+/* ---------- 預覽並完成 ---------- */
+.rf-copy-finish-btn { grid-column: span 2; min-height: 52px; border: 0; border-radius: 12px; background: var(--v84-primary, #EE4D2D); color: #FFFFFF; font-size: 16px; font-weight: 800; cursor: pointer; }
+@media (max-width: 700px) {
+  #formal-report-preview-modal.active { align-items: flex-end; padding: 0; }
+  #formal-report-preview-modal .modal-card { max-width: none !important; width: 100%; border-radius: 20px 20px 0 0; max-height: 92vh !important; margin: 0; }
+  #formal-report-preview-modal textarea { min-height: 38vh !important; font-size: 14px; }
+}
+
+/* ---------- 本店操作選單 ---------- */
+.rf-menu.active { align-items: flex-end; }
+.rf-sheet { width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important; display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 701px) { .rf-menu.active { align-items: center; } .rf-sheet { border-radius: 20px; } }
+.rf-sheet-handle { width: 40px; height: 5px; border-radius: 9px; background: var(--ops-border); margin: 0 auto 4px; }
+.rf-sheet h3 { margin: 0 0 4px; font-size: 17px; border: 0; padding: 0; color: var(--ops-text); }
+.rf-sheet button { min-height: 48px; border-radius: 12px; border: 1px solid var(--ops-border); background: var(--ops-surface); color: var(--ops-text); font-size: 15px; font-weight: 700; text-align: left; padding: 0 14px; cursor: pointer; }
+.rf-sheet-danger { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; padding-top: 10px; border-top: 1px dashed var(--ops-border); }
+.rf-sheet-danger button { text-align: center; }
+.rf-sheet .rf-danger { color: #B42318; border-color: rgba(180,35,24,.45); }
+.rf-sheet .rf-sheet-cancel { text-align: center; background: var(--ops-bg); }
