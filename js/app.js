@@ -2139,6 +2139,7 @@ function renderStoreMasterPreview() {
   const summary = document.getElementById('store-master-preview-summary');
   const data = pendingStoreMasterImport;
   if (!modal || !list || !summary || !data) return;
+  document.getElementById('store-master-apply-error')?.remove();
   const counts = {add:0,update:0,open:0,close:0,outOfArea:0};
   data.changes.forEach(change => counts[change.reason === 'outOfArea' ? 'outOfArea' : change.type]++);
   const unchanged = data.records.length - data.changes.filter(change => change.reason !== 'outOfArea').length;
@@ -2171,31 +2172,110 @@ function updateStoreMasterImportStatus(message) {
   box.textContent = message;
 }
 
+// 功能：計算本機儲存空間用量（KB），供錯誤訊息顯示。
+function getLocalStorageUsageKB() {
+  try {
+    let total = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) || '';
+      total += key.length + (localStorage.getItem(key) || '').length;
+    }
+    return Math.round(total * 2 / 1024);
+  } catch { return null; }
+}
+
+// 列出本機最佔空間的資料，空間不足時顯示給使用者
+function getLocalStorageTopKeys(limit = 5) {
+  try {
+    const rows = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) || '';
+      rows.push([key.replace(/^.*?(shopee_|store_v8_|localonly_)/, '$1'), Math.round((key.length + (localStorage.getItem(key) || '').length) * 2 / 1024)]);
+    }
+    return rows.sort((x, y) => y[1] - x[1]).slice(0, limit).map(([key, kb]) => `${key}（${kb} KB）`);
+  } catch { return []; }
+}
+
+function isStorageQuotaError(error) {
+  return error && (error.name === 'QuotaExceededError' || error.code === 22 || error.code === 1014 || /quota/i.test(String(error.message || '')));
+}
+
+// v8.5.1：套用前快照存不下時改存精簡版（不含歷史），再不行就略過；雲端每次存檔仍會自動保留快照。
+function saveStoreMasterSnapshotSafely(snapshot) {
+  try { appStorage.setItem(STORE_MASTER_SNAPSHOT_KEY, JSON.stringify(snapshot)); return 'full'; }
+  catch (error) { if (!isStorageQuotaError(error)) throw error; }
+  try { appStorage.setItem(STORE_MASTER_SNAPSHOT_KEY, JSON.stringify({ ...snapshot, history: [] })); return 'compact'; }
+  catch (error) { if (!isStorageQuotaError(error)) throw error; }
+  try { appStorage.removeItem(STORE_MASTER_SNAPSHOT_KEY); } catch {}
+  return 'skipped';
+}
+
 function applySelectedStoreMasterChanges() {
-  if (!pendingStoreMasterImport) return;
+  if (!pendingStoreMasterImport) {
+    showToast('⚠️ 找不到待套用的門市資料，請重新選擇 Excel 檔。', 4200);
+    closeStoreMasterPreview();
+    return;
+  }
   const selectedIndexes = [...document.querySelectorAll('.store-master-change-cb:checked')].map(input => Number(input.dataset.index));
   if (!selectedIndexes.length) return showToast('請至少勾選一筆門市異動。');
-  const beforeStores=JSON.parse(JSON.stringify(storesData));
-  const snapshot = {createdAt:new Date().toISOString(),source:pendingStoreMasterImport.sourceLabel,stores:beforeStores,history:readStoreMasterHistory()};
-  appStorage.setItem(STORE_MASTER_SNAPSHOT_KEY, JSON.stringify(snapshot));
-  const selected = selectedIndexes.map(index => pendingStoreMasterImport.changes[index]).filter(Boolean);
-  selected.forEach(change => {
-    const currentIndex = storesData.findIndex(store => getStoreNameIdentity(store.name) === getStoreNameIdentity(change.next.name));
-    if (currentIndex >= 0) storesData[currentIndex] = change.next;
-    else storesData.push(change.next);
-  });
-  appStorage.setItem('shopee_custom_stores_data', JSON.stringify(normalizeStoresData(storesData)));
+  const beforeStores = JSON.parse(JSON.stringify(storesData));
   const sourceLabel = pendingStoreMasterImport.sourceLabel;
-  saveStoreMasterHistoryVersion({effectiveDate:pendingStoreMasterImport.sourceDate,sourceLabel,beforeStores,afterStores:storesData});
-  document.getElementById('store-master-preview-modal')?.classList.remove('active');
-  pendingStoreMasterImport = null;
-  reloadStoresDataFromStorage();
-  renderPaperQrSettings();
-  renderPaperQrTools();
-  renderStoreRelationOverview();
-  updateStoreMasterImportStatus(`已套用 ${sourceLabel} 的 ${selected.length} 筆門市異動；更新前資料已保存，可使用「復原上次門市更新」。`);
-  syncScheduleToDrive();
-  showToast(`✅ 已安全套用 ${selected.length} 筆門市異動`, 4200);
+  const sourceDate = pendingStoreMasterImport.sourceDate;
+  let step = '保存套用前快照';
+  try {
+    const snapshotMode = saveStoreMasterSnapshotSafely({createdAt:new Date().toISOString(),source:sourceLabel,stores:beforeStores,history:readStoreMasterHistory()});
+    step = '更新門市資料';
+    const selected = selectedIndexes.map(index => pendingStoreMasterImport.changes[index]).filter(Boolean);
+    selected.forEach(change => {
+      const currentIndex = storesData.findIndex(store => getStoreNameIdentity(store.name) === getStoreNameIdentity(change.next.name));
+      if (currentIndex >= 0) storesData[currentIndex] = change.next;
+      else storesData.push(change.next);
+    });
+    appStorage.setItem('shopee_custom_stores_data', JSON.stringify(normalizeStoresData(storesData)));
+    step = '記錄門市資料版本';
+    let historySaved = true;
+    try { saveStoreMasterHistoryVersion({effectiveDate:sourceDate,sourceLabel,beforeStores,afterStores:storesData}); }
+    catch (error) { if (!isStorageQuotaError(error)) throw error; historySaved = false; }
+    document.getElementById('store-master-preview-modal')?.classList.remove('active');
+    pendingStoreMasterImport = null;
+    step = '重新整理畫面';
+    reloadStoresDataFromStorage();
+    renderPaperQrSettings();
+    renderPaperQrTools();
+    renderStoreRelationOverview();
+    const notes = [];
+    if (snapshotMode === 'compact') notes.push('本機空間不足，套用前快照改存精簡版');
+    if (snapshotMode === 'skipped') notes.push('本機空間不足，未保存本機快照（雲端仍有自動快照）');
+    if (!historySaved) notes.push('本機空間不足，未記錄門市版本歷史');
+    updateStoreMasterImportStatus(`已套用 ${sourceLabel} 的 ${selected.length} 筆門市異動。${notes.length ? notes.join('；') + '。' : '更新前資料已保存，可使用「復原上次門市更新」。'}`);
+    syncScheduleToDrive();
+    showToast(`✅ 已套用 ${selected.length} 筆門市異動${notes.length ? '（' + notes[0] + '）' : ''}`, 5200);
+  } catch (error) {
+    console.error('門市資料套用失敗：', step, error);
+    const usage = getLocalStorageUsageKB();
+    const quota = isStorageQuotaError(error);
+    const message = quota
+      ? `⚠️ 套用失敗：這台裝置的瀏覽器儲存空間已滿（已用約 ${usage} KB）。最佔空間的資料：${getLocalStorageTopKeys(5).join('、')}`
+      : `⚠️ 套用失敗（${step}）：${error?.message || error}`;
+    updateStoreMasterImportStatus(message);
+    showToast(message, 9000);
+    alertStoreMasterApplyError(message);
+  }
+}
+
+// 套用失敗時在預覽視窗內顯示原因，避免使用者以為按鈕沒反應。
+function alertStoreMasterApplyError(message) {
+  const list = document.getElementById('store-master-preview-list');
+  if (!list) return;
+  let box = document.getElementById('store-master-apply-error');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'store-master-apply-error';
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#FDECEC;border:1px solid #F5B5B0;color:#7A1D15;font-size:13px;font-weight:700;line-height:1.6;';
+    list.insertAdjacentElement('afterend', box);
+  }
+  box.textContent = message;
 }
 
 async function restoreLastStoreMasterUpdate() {
