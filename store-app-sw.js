@@ -18,6 +18,7 @@ const PRECACHE = [
   'js/google-backup.js' + V,
   'js/app.js' + V,
   'js/cloud-sync.js' + V,
+  'js/duty-rules.js' + V,
   'js/ui-v84.js' + V,
   'vendor/xlsx-js-style-1.2.0.bundle.js',
   'vendor/jspdf-2.5.2.umd.min.js',
