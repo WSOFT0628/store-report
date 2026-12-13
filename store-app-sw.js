@@ -6,7 +6,7 @@
  * - 跨網域（Supabase、Google）一律不攔截。
  * 發版時：同步修改 VERSION 與 index.html 內所有 ?v= 版本參數（tools/bump-version.py 會一起處理）。
  */
-const VERSION = '8.7.0';
+const VERSION = '8.8.0';
 const CACHE_PREFIX = 'store-report-v8-app-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 const V = '?v=' + VERSION;
@@ -15,12 +15,15 @@ const PRECACHE = [
   'css/app.css' + V,
   'css/v84.css' + V,
   'css/report-flow.css' + V,
+  'css/settings.css' + V,
   'js/profile.js' + V,
   'js/google-backup.js' + V,
   'js/app.js' + V,
   'js/cloud-sync.js' + V,
   'js/duty-rules.js' + V,
   'js/report-flow.js' + V,
+  'js/duty-rules-editor.js' + V,
+  'js/settings-home.js' + V,
   'js/ui-v84.js' + V,
   'vendor/xlsx-js-style-1.2.0.bundle.js',
   'vendor/jspdf-2.5.2.umd.min.js',

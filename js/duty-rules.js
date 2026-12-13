@@ -1,5 +1,5 @@
 /*
- * 勤務規範引擎 v8.5.0
+ * 勤務規範引擎 v8.8.0
  * --------------------------------------------------------------
  * 科目順序、編號、早晚班、哪些門市要做、要拍的項目、現場提醒與複製格式，
  * 全部由「勤務規範」資料決定，不再寫死在程式裡。
@@ -172,7 +172,7 @@ function readDutyRules() {
   return { versions: [dutyDefaultVersion()] };
 }
 
-function saveDutyRules(rules) {
+function dutyRulesSave(rules) {
   appStorage.setItem(DUTY_RULES_KEY, JSON.stringify(rules));
   if (typeof markCloudPending === 'function') markCloudPending();
 }
@@ -341,6 +341,27 @@ window.buildFormalSupportReport = function () {
   return `${head}\n\n${blocks.join('\n\n')}`.trim();
 };
 
+// ---------------- 自訂科目：規範裡新增的科目沒有寫死的卡片，自動產生 ----------------
+function ensureDutyCustomCards() {
+  const report = document.getElementById('report-tab');
+  const flow = report?.querySelector('.report-main-column') || report;
+  if (!flow) return;
+  const ids = new Set();
+  readDutyRules().versions.forEach(v => v.subjects.forEach(s => { if (s.custom) ids.add(s.id); }));
+  let created = false;
+  ids.forEach(id => {
+    if (document.getElementById(`card_${id}`)) return;
+    const card = document.createElement('div');
+    card.className = 'card duty-custom-card';
+    card.id = `card_${id}`;
+    card.setAttribute('data-shift', '雙');
+    card.innerHTML = '<h3></h3>';
+    flow.appendChild(card);
+    created = true;
+  });
+  if (created && typeof setupSubjectConfirmationControls === 'function') setupSubjectConfirmationControls();
+}
+
 // ---------------- 畫面：卡片標題、項目清單、提醒、自動值 ----------------
 function dutyEscape(text) {
   return String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -386,7 +407,9 @@ function applyDutyRulesToCards() {
     }
     const items = dutyApplicableItems(subject, ctx);
     const warnings = (subject.warnings || []).filter(w => dutyMatches(w.when, ctx)).map(w => renderDutyTemplate(w.text, subject, ctx));
-    const signature = JSON.stringify([items.map(i => i.key), warnings, subject.photoOnly]);
+    const customFields = Object.entries(subject.fields || {}).filter(([, f]) => f.custom && f.id);
+    const showCopy = subject.photoOnly || subject.custom;
+    const signature = JSON.stringify([items.map(i => [i.key, i.label, i.type, i.important]), warnings, showCopy, customFields, subject.no, subject.title]);
     if (panel.dataset.signature !== signature) {
       panel.dataset.signature = signature;
       panel.innerHTML = `${warnings.map(w => `<div class="duty-warning">${dutyEscape(w)}</div>`).join('')}
@@ -394,7 +417,13 @@ function applyDutyRulesToCards() {
           const fid = dutyItemFieldId(subject.id, it.key);
           return `<li><label><input type="checkbox" id="${fid}" onchange="autoSave()"${data[fid] === true ? ' checked' : ''}><span>（${i + 1}）${it.important ? '<b class="duty-important">‼️</b>' : ''}${dutyEscape(it.label)}</span>${it.type === 'photo' ? '<span class="duty-item-type">照片</span>' : ''}</label></li>`;
         }).join('')}</ul>` : ''}
-        ${subject.photoOnly ? `<button type="button" class="duty-copy-btn" onclick="copyDutySubject('${subject.id}')">📋 複製【${dutyEscape(subject.no)} ${dutyEscape(subject.title)}】</button>` : ''}`;
+        ${customFields.length ? `<div class="duty-fields">${customFields.map(([name, f]) => {
+          const value = data[f.id] ?? f.def ?? '';
+          const type = f.kind === 'time' ? 'time' : 'text';
+          const mode = f.kind === 'number' ? ' inputmode="decimal"' : '';
+          return `<div class="duty-field"><label for="${dutyEscape(f.id)}">${dutyEscape(name)}</label><input id="${dutyEscape(f.id)}" type="${type}"${mode} value="${dutyEscape(value)}" oninput="autoSave()"></div>`;
+        }).join('')}</div>` : ''}
+        ${showCopy ? `<button type="button" class="duty-copy-btn" onclick="copyDutySubject('${subject.id}')">📋 複製【${dutyEscape(subject.no)} ${dutyEscape(subject.title)}】</button>` : ''}`;
     } else {
       items.forEach(it => { const box = document.getElementById(dutyItemFieldId(subject.id, it.key)); if (box && document.activeElement !== box) box.checked = data[box.id] === true; });
     }
@@ -438,6 +467,7 @@ function applyDutyRulesToCards() {
   const original = window.updateSubjectConfirmationUI;
   if (typeof original === 'function') {
     window.updateSubjectConfirmationUI = function () {
+      try { ensureDutyCustomCards(); } catch (error) { console.error('自訂科目卡片建立失敗', error); }
       const result = original.apply(this, arguments);
       try { applyDutyRulesToCards(); } catch (error) { console.error('勤務規範套用失敗', error); }
       return result;
@@ -449,13 +479,18 @@ function applyDutyRulesToCards() {
 window.DutyRules = {
   key: DUTY_RULES_KEY,
   read: readDutyRules,
-  save: saveDutyRules,
+  save: dutyRulesSave,
   defaultVersion: dutyDefaultVersion,
   versionForDate: getDutyVersionForDate,
   applies: dutySubjectApplies,
+  matches: dutyMatches,
+  items: dutyApplicableItems,
+  emoji: dutyNumberEmoji,
+  retired: DUTY_RETIRED_SUBJECTS,
+  refresh() { try { updateSubjectConfirmationUI(); } catch (error) { console.error(error); } },
   context: dutyStoreContext,
   render: renderDutyTemplate,
   subjectText: buildDutySubjectText
 };
 
-document.addEventListener('DOMContentLoaded', () => { try { applyDutyRulesToCards(); } catch (error) { console.error(error); } });
+document.addEventListener('DOMContentLoaded', () => { try { ensureDutyCustomCards(); applyDutyRulesToCards(); } catch (error) { console.error(error); } });
