@@ -140,3 +140,7 @@
 .rf-tools button.rf-tool-done svg { color: #7EE2B0; }
 .rf-paper-confirm-btn { display: block; width: 100%; max-width: 360px; margin: 16px auto 0; min-height: 52px; border: 0; border-radius: 12px; background: #1E7F52; color: #FFFFFF; font-size: 16px; font-weight: 800; cursor: pointer; }
 .rf-paper-done { margin-top: 14px; font-size: 15px; font-weight: 800; color: #1E7F52; }
+
+/* v8.8.2：上方工具列已有導航、到店條碼、紙捲蓋、設備資料，展開門市資訊時不再重複顯示 */
+#report-tab.rf-mode #arrival-toolbox,
+#report-tab.rf-mode #storeDetailCard button[onclick="openNavigation()"] { display: none !important; }
