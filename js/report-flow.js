@@ -116,6 +116,22 @@ function rfMarkLayout() {
   }
 }
 
+// 門市資訊（基本資訊卡）：一次一科模式放在上方工具列正下方；完整清單模式放回原位
+function rfPlaceBasicCard(flow) {
+  const card = document.querySelector('#report-tab .rf-basic-card');
+  const header = document.getElementById('rf-header');
+  if (!card || !header) return;
+  let marker = document.getElementById('rf-basic-home');
+  if (!marker) {
+    marker = document.createElement('span');
+    marker.id = 'rf-basic-home';
+    marker.hidden = true;
+    card.parentNode.insertBefore(marker, card);
+  }
+  if (flow) { if (header.nextElementSibling !== card) header.insertAdjacentElement('afterend', card); }
+  else if (marker.nextElementSibling !== card) marker.insertAdjacentElement('afterend', card);
+}
+
 // ---------- 畫面 ----------
 function rfRender() {
   RF.renderQueued = false;
@@ -130,6 +146,7 @@ function rfRender() {
   report.classList.toggle('rf-show-basic', flow && (RF.showBasic || !ctx.hasShop));
   report.classList.toggle('rf-no-shop', flow && !ctx.hasShop);
   document.querySelectorAll('#report-tab .rf-focused').forEach(el => el.classList.remove('rf-focused'));
+  rfPlaceBasicCard(flow);
   if (!flow) return;
 
   const statuses = Object.fromEntries(ctx.ids.map(id => [id, rfStatus(id, ctx)]));
@@ -366,7 +383,7 @@ function rfConfirmNext() {
 function rfToggleBasic() {
   RF.showBasic = !RF.showBasic;
   rfRender();
-  if (RF.showBasic) document.querySelector('#report-tab .rf-basic-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (RF.showBasic) document.getElementById('rf-header')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function rfSetMode(mode) {
