@@ -144,3 +144,7 @@
 /* v8.8.2：上方工具列已有導航、到店條碼、紙捲蓋、設備資料，展開門市資訊時不再重複顯示 */
 #report-tab.rf-mode #arrival-toolbox,
 #report-tab.rf-mode #storeDetailCard button[onclick="openNavigation()"] { display: none !important; }
+
+/* v8.8.3：門市資訊展開在工具列正下方，視覺上接著上方卡片 */
+#report-tab.rf-mode .rf-basic-card { margin-top: -6px; border: 1.5px solid #FDBA9F; }
+.rf-tools button[aria-expanded="true"] { background: rgba(255,122,80,.22); border-color: rgba(255,156,122,.6); }
