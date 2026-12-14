@@ -150,6 +150,7 @@ function rfIcon(name) {
   const paths = {
     nav: '<path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="10" r="2.5"/>',
     barcode: '<path d="M4 6v12M7 6v12M11 6v12M14 6v12M17 6v12M20 6v12"/>',
+    qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     store: '<path d="M4 9 5.5 4h13L20 9M4 9h16v11H4zM9 20v-6h6v6"/>',
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
@@ -183,6 +184,7 @@ function rfRenderHeader(ctx, doneCount) {
     <nav class="rf-tools" aria-label="到店工具">
       <button type="button" onclick="openNavigation()">${rfIcon('nav')}導航</button>
       <button type="button" onclick="openPersonalBarcode()">${rfIcon('barcode')}到店條碼</button>
+      ${rfPaperChip()}
       <button type="button" onclick="openDeviceVault()">${rfIcon('lock')}設備資料</button>
       <button type="button" onclick="rfToggleBasic()" aria-expanded="${RF.showBasic}">${rfIcon('store')}門市資訊</button>
     </nav>` : `
@@ -269,6 +271,63 @@ function rfNextPending(ctx, statuses, fromId) {
   const start = ctx.ids.indexOf(fromId);
   const after = ctx.ids.slice(start + 1).find(id => statuses[id].state !== 'done' && id !== fromId);
   return after || ctx.ids.slice(0, Math.max(start, 0)).find(id => statuses[id].state !== 'done' && id !== fromId) || null;
+}
+
+// ---------- 紙捲蓋 QR ----------
+function rfPaperGroups() {
+  if (typeof getPaperQrGroups !== 'function') return [];
+  const identity = getStoreNameIdentity(matchStoreName(document.getElementById('shopName')?.value || ''));
+  if (!identity) return [];
+  const dateKey = (typeof currentViewingReportDateKey !== 'undefined' && currentViewingReportDateKey) || new Date().toISOString().slice(0, 10);
+  return getPaperQrGroups().map((group, index) => ({ ...group, index }))
+    .filter(group => group.image && (group.stores || []).some(store => getStoreNameIdentity(store) === identity))
+    .map(group => {
+      const key = `shopee_paper_check_${dateKey}_${identity}_${group.id}`;
+      return { ...group, key, checked: appStorage.getItem(key) === 'true' };
+    });
+}
+
+function rfPaperChip() {
+  const groups = rfPaperGroups();
+  if (!groups.length) return '';
+  const done = groups.every(group => group.checked);
+  return `<button type="button" class="${done ? 'rf-tool-done' : ''}" onclick="rfPaperQr()" aria-label="紙捲蓋 QR${done ? '（已確認）' : ''}">${rfIcon('qr')}紙捲蓋${done ? ' ✓' : ''}</button>`;
+}
+
+function rfPaperQr() {
+  const groups = rfPaperGroups();
+  if (!groups.length) return showToast('本店尚未綁定紙捲蓋 QR。');
+  if (groups.length === 1) return rfPaperOpen(groups[0].index);
+  let menu = document.getElementById('rf-menu');
+  if (!menu) { rfOpenMenu(); menu = document.getElementById('rf-menu'); }
+  menu.innerHTML = `<div class="modal-card rf-sheet" role="dialog" aria-label="選擇紙捲蓋 QR">
+    <div class="rf-sheet-handle"></div><h3>選擇紙捲蓋 QR</h3>
+    ${groups.map(group => `<button type="button" onclick="rfCloseMenu();rfPaperOpen(${group.index})">${group.checked ? '✅' : '▣'} ${rfEscape(group.name)}</button>`).join('')}
+    <button type="button" class="rf-sheet-cancel" onclick="rfCloseMenu()">取消</button></div>`;
+  menu.classList.add('active');
+}
+
+function rfPaperOpen(index) {
+  const group = rfPaperGroups().find(g => g.index === index);
+  previewPaperQr(index);
+  const inner = document.querySelector('#paper-qr-modal .tool-inner');
+  if (!inner || !group) return;
+  let box = document.getElementById('rf-paper-confirm');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'rf-paper-confirm';
+    inner.insertBefore(box, inner.querySelector('button'));
+  }
+  box.innerHTML = group.checked
+    ? '<div class="rf-paper-done">✅ 今天已確認過</div>'
+    : `<button type="button" class="rf-paper-confirm-btn" onclick="rfPaperConfirm('${rfEscape(group.key)}')">✅ 已打開紙捲蓋並確認</button>`;
+}
+
+function rfPaperConfirm(key) {
+  savePaperCheck(key, true);
+  document.getElementById('paper-qr-modal')?.classList.remove('active');
+  if (typeof renderPaperQrTools === 'function') renderPaperQrTools();
+  rfRender();
 }
 
 // ---------- 操作 ----------
@@ -375,6 +434,12 @@ function rfCloseMenu() { document.getElementById('rf-menu')?.classList.remove('a
 })();
 
 document.addEventListener('change', event => { if (event.target.closest?.('#report-tab')) rfScheduleRender(); });
+// 從其他入口打開紙捲蓋 QR 時，不顯示上一次的確認按鈕
+(function wrapPaperPreview() {
+  const original = window.previewPaperQr;
+  if (typeof original !== 'function') return;
+  window.previewPaperQr = function () { document.getElementById('rf-paper-confirm')?.replaceChildren(); return original.apply(this, arguments); };
+})();
 document.addEventListener('input', event => { if (event.target.id === 'shopName') { RF.focus = null; rfScheduleRender(); } });
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && document.getElementById('rf-menu')?.classList.contains('active')) rfCloseMenu(); });
 document.addEventListener('DOMContentLoaded', () => { setTimeout(rfRender, 0); });

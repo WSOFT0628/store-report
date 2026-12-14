@@ -48,6 +48,8 @@
 .rf-progress { height: 8px; border-radius: 99px; background: rgba(255,255,255,.16); overflow: hidden; }
 .rf-progress i { display: block; height: 100%; border-radius: 99px; background: #FF7A50; transition: width .25s ease; }
 .rf-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+.rf-tools:has(> button:nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.rf-tools:has(> button:nth-child(5)) button { font-size: 11.5px; padding: 0 2px; }
 .rf-tools button { all: unset; cursor: pointer; box-sizing: border-box; min-height: 60px; border-radius: 12px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 700; color: #FFFFFF; text-align: center; }
 .rf-tools button svg { color: #FF9C7A; }
 .rf-tools button:focus-visible { outline: 2px solid #FF8A65; }
@@ -132,3 +134,9 @@
 .rf-sheet-danger button { text-align: center; }
 .rf-sheet .rf-danger { color: #B42318; border-color: rgba(180,35,24,.45); }
 .rf-sheet .rf-sheet-cancel { text-align: center; background: var(--ops-bg); }
+
+/* 紙捲蓋 QR（v8.8.1） */
+.rf-tools button.rf-tool-done { background: rgba(30,127,82,.28); border-color: rgba(126,226,176,.5); }
+.rf-tools button.rf-tool-done svg { color: #7EE2B0; }
+.rf-paper-confirm-btn { display: block; width: 100%; max-width: 360px; margin: 16px auto 0; min-height: 52px; border: 0; border-radius: 12px; background: #1E7F52; color: #FFFFFF; font-size: 16px; font-weight: 800; cursor: pointer; }
+.rf-paper-done { margin-top: 14px; font-size: 15px; font-weight: 800; color: #1E7F52; }
