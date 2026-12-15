@@ -1,5 +1,5 @@
 // 版本號唯一來源（發版請用 tools/bump-version.py 一併更新 index.html、Service Worker 與 README）
-var APP_VERSION = 'v8.8.3';
+var APP_VERSION = 'v8.9.0';
 window.APP_VERSION = APP_VERSION;
 
 /*
