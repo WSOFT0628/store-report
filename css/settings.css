@@ -174,3 +174,26 @@ input.sh-toggle:checked { background: #1E7F52 !important; }
 .duty-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0; }
 .duty-field label { display: block; font-size: 13px; font-weight: 700; color: var(--ops-muted); margin: 0 0 4px; }
 .duty-field input { margin: 0 !important; }
+
+/* ================= v8.9.0 設定重整 ================= */
+#more-settings-panel.sh-single #settings-search-wrap,
+#more-settings-panel.sh-single #store-management-subnav { display: none !important; }
+#more-settings-panel.sh-single #v82-settings-detail-note:empty { display: none; }
+.sh-search input { width: 100%; box-sizing: border-box; min-height: 46px; margin: 0 0 2px; border-radius: 12px; font-size: 16px; padding: 0 14px; }
+.sh-empty { text-align: center; color: var(--ops-muted); font-size: 14px; padding: 18px 0; }
+.sh-sheet-wrap.active { align-items: flex-end; }
+.sh-sheet { width: 100%; max-width: 480px; border-radius: 20px 20px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important; display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 701px) { .sh-sheet-wrap.active { align-items: center; } .sh-sheet { border-radius: 20px; } }
+.sh-sheet h3 { margin: 0; padding: 0; border: 0; font-size: 18px; color: var(--ops-text); }
+.sh-help { margin: 0; font-size: 13px; color: var(--ops-muted); }
+.sh-label { font-size: 13px; font-weight: 800; color: var(--ops-muted); margin: 4px 0 0; }
+.sh-sheet input { min-height: 52px; font-size: 22px; font-weight: 800; letter-spacing: 1px; margin: 0; width: 100%; box-sizing: border-box; }
+.sh-barcode-preview { background: #FFFFFF; border: 1px solid var(--ops-border); border-radius: 12px; padding: 8px; text-align: center; min-height: 100px; }
+.sh-barcode-preview svg { max-width: 100%; height: auto; }
+#sh-barcode-msg { font-size: 15px; font-weight: 800; color: #111827; letter-spacing: 1px; }
+#sh-barcode-msg.bad { color: #B42318; letter-spacing: 0; }
+.sh-sheet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+.sh-sheet-btns button { min-height: 50px; border-radius: 12px; border: 1px solid var(--ops-border); background: var(--ops-surface); color: var(--ops-text); font-size: 16px; font-weight: 800; cursor: pointer; }
+.sh-primary { background: var(--v84-primary, #EE4D2D) !important; border-color: var(--v84-primary, #EE4D2D) !important; color: #FFFFFF !important; }
+.sh-inline-edit { display: block; margin: 10px auto 0; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px dashed #9CA3AF; background: transparent; color: #374151; font-size: 15px; font-weight: 800; cursor: pointer; }
+#sh-barcode-sheet { z-index: 10050; }
