@@ -209,3 +209,6 @@ input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-hei
 .duty-important { color: #B42318; margin-right: 2px; }
 .duty-copy-btn { width: 100%; min-height: 46px; margin-top: 2px; border: 0; border-radius: 10px; background: var(--v84-primary); color: #FFFFFF; font-size: 15px; font-weight: 800; cursor: pointer; }
 .duty-merged-card { margin-top: -6px; }
+
+/* v8.9.1：勤務規範隱藏的欄位（保留資料，只是不顯示） */
+#report-tab .duty-hidden { display: none !important; }
