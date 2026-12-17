@@ -306,6 +306,8 @@ function reEditHtml() {
     ${canEdit ? '<button type="button" class="re-add-sm" onclick="reAddField()">＋ 新增欄位（顯示在這一科的卡片上）</button>' : ''}
   </section>
 
+  ${reCardInputsHtml(subject, dis)}
+
   <section class="re-card">
     <h3 class="re-h">複製格式</h3>
     <p class="re-help">{欄位} 會換成填的值。</p>
@@ -323,6 +325,50 @@ function reEditHtml() {
   ${canEdit ? `<div class="re-edit-danger">${subject.custom
     ? '<button type="button" class="re-danger" onclick="reDeleteSubject()">刪除這個科目</button>'
     : `<button type="button" class="re-danger" onclick="reSet('enabled',${subject.enabled === false});renderDutyRulesEditor()">${subject.enabled === false ? '重新啟用這個科目' : '停用這個科目'}</button><p class="re-muted">系統科目不能刪除，以免舊報表讀不到；不用時請停用。</p>`}</div>` : ''}`;
+}
+
+// 回報卡片上原有的輸入欄位：可以設定這個版本要不要顯示（資料保留）
+function reCardInputs(subject) {
+  const card = document.getElementById(`card_${subject.id}`);
+  if (!card || subject.custom) return [];
+  return [...card.querySelectorAll('input[id], select[id], textarea[id]')]
+    .filter(el => !el.closest('.duty-rule-panel, .subject-confirm-row') && el.type !== 'hidden' && el.type !== 'file')
+    .map(el => {
+      let label = el.closest('.row > div')?.querySelector('label')?.textContent || '';
+      if (!label && el.previousElementSibling?.tagName === 'LABEL') label = el.previousElementSibling.textContent;
+      if (!label && el.type === 'checkbox') label = el.parentElement?.querySelector(`label[for="${el.id}"]`)?.textContent || '';
+      const td = el.closest('td');
+      if (!label && td) {
+        const tr = td.parentElement;
+        const head = td.closest('table')?.querySelectorAll('th')[[...tr.children].indexOf(td)]?.textContent || '';
+        label = `${tr.children[0]?.textContent || ''} ${head}`;
+      }
+      label = (label || el.placeholder || el.id).replace(/\s+/g, ' ').replace(/[🚚]/gu, '').trim();
+      const hiddenBy = (subject.hideInputs || []).filter(id => id === el.id || document.getElementById(id)?.contains(el));
+      return { id: el.id, label, hidden: hiddenBy.length > 0, hiddenBy };
+    });
+}
+
+function reCardInputsHtml(subject, dis) {
+  const inputs = reCardInputs(subject);
+  if (!inputs.length) return '';
+  const shown = inputs.filter(i => !i.hidden).length;
+  return `<section class="re-card">
+    <h3 class="re-h">卡片上的輸入欄位</h3>
+    <p class="re-help">公司暫時不用的欄位可以關掉，已填的資料會保留；舊版本的日期照樣顯示。目前顯示 ${shown} / ${inputs.length} 個。</p>
+    <div class="re-inputs">${inputs.map(i => `<label class="re-switch re-input-row${i.hidden ? ' off' : ''}"><input type="checkbox" ${i.hidden ? '' : 'checked'} onchange="reToggleInput('${reEsc(i.id)}',this.checked)"${dis}><span>${reEsc(i.label)}</span></label>`).join('')}</div>
+  </section>`;
+}
+
+function reToggleInput(id, show) {
+  if (!reGuard()) return;
+  const subject = reSubject();
+  const input = reCardInputs(subject).find(i => i.id === id);
+  let list = subject.hideInputs || [];
+  if (show) list = list.filter(x => !(input?.hiddenBy || []).includes(x));
+  else list = [...new Set([...list, id])];
+  if (list.length) subject.hideInputs = list; else delete subject.hideInputs;
+  reMark(); renderDutyRulesEditor();
 }
 
 function reStorePickerHtml(subject, dis = '') {

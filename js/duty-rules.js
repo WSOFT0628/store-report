@@ -164,12 +164,52 @@ function dutyDefaultVersion() {
 const DUTY_RETIRED_SUBJECTS = ['c7', 'c10'];
 
 // ---------------- 規範讀寫 ----------------
+// ---------------- 公司公告的規範更新（自動加入，只加一次） ----------------
+// 每筆會在規範裡新增一個版本，舊版本完整保留，回報日期決定用哪一版。
+// 已套用的代號記在 rules.migrations；管理員刪掉該版本後不會再被加回來。
+const DUTY_MIGRATIONS = [
+  {
+    id: '2026-12-17-c7-stay-only',
+    effectiveFrom: '2026-12-17',
+    name: '2026/12/17 第7科只回報滯留',
+    apply(version) {
+      const c5 = version.subjects.find(s => s.id === 'c5');
+      if (!c5) return false;
+      c5.title = '滯留箱數・剩餘櫃位';
+      c5.header = '{店名}{班別}班';
+      c5.template = '⭕️滯留：{滯留}\n⭕️剩餘櫃位：{剩餘櫃位}';
+      // 包裹件數、上架時間、分次驗收、平均秒數、TO 單：欄位保留，只是不顯示
+      c5.hideInputs = [...new Set([...(c5.hideInputs || []), 'c5_multi_mode', 'c5_single_box', 'c5_multi_box', 'c5_avg', 'c5_to_in', 'c5_to_out'])];
+      return true;
+    }
+  }
+];
+
+function dutyApplyMigrations(rules) {
+  rules.migrations = Array.isArray(rules.migrations) ? rules.migrations : [];
+  DUTY_MIGRATIONS.forEach(migration => {
+    if (rules.migrations.includes(migration.id)) return;
+    rules.migrations.push(migration.id);
+    // 已經有同一天或更新的版本（管理員自己建過），就不再自動加
+    if (rules.versions.some(v => String(v.effectiveFrom) >= migration.effectiveFrom)) return;
+    const base = [...rules.versions].filter(v => String(v.effectiveFrom) < migration.effectiveFrom)
+      .sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom))).pop();
+    if (!base) return;
+    const next = JSON.parse(JSON.stringify(base));
+    next.id = migration.effectiveFrom;
+    next.name = migration.name;
+    next.effectiveFrom = migration.effectiveFrom;
+    if (migration.apply(next)) rules.versions.push(next);
+  });
+  return rules;
+}
+
 function readDutyRules() {
   try {
     const stored = JSON.parse(appStorage.getItem(DUTY_RULES_KEY) || 'null');
-    if (stored && Array.isArray(stored.versions) && stored.versions.length) return stored;
+    if (stored && Array.isArray(stored.versions) && stored.versions.length) return dutyApplyMigrations(stored);
   } catch (error) { console.warn('勤務規範讀取失敗，改用預設值', error); }
-  return { versions: [dutyDefaultVersion()] };
+  return dutyApplyMigrations({ versions: [dutyDefaultVersion()] });
 }
 
 function dutyRulesSave(rules) {
@@ -362,6 +402,28 @@ function ensureDutyCustomCards() {
   if (created && typeof setupSubjectConfirmationControls === 'function') setupSubjectConfirmationControls();
 }
 
+// 欄位或區塊的隱藏：輸入框連同標籤一起藏；整排都藏了就把那一排也藏
+function dutyHideTarget(el) {
+  if (!el) return [];
+  if (!['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)) return [el];
+  const cell = el.closest('.row > div');
+  if (cell) return [cell];
+  const targets = [el];
+  const label = el.previousElementSibling;
+  if (label?.tagName === 'LABEL') targets.push(label);
+  if (el.type === 'checkbox' && el.parentElement && el.parentElement.children.length <= 2) return [el.parentElement];
+  return targets;
+}
+
+function dutyApplyHiddenInputs(card, ids) {
+  card.querySelectorAll('.duty-hidden').forEach(el => el.classList.remove('duty-hidden'));
+  ids.forEach(id => dutyHideTarget(document.getElementById(id)).forEach(el => { if (card.contains(el)) el.classList.add('duty-hidden'); }));
+  card.querySelectorAll('.row').forEach(row => {
+    const cells = [...row.children];
+    if (cells.length && cells.every(c => c.classList.contains('duty-hidden'))) row.classList.add('duty-hidden');
+  });
+}
+
 // ---------------- 畫面：卡片標題、項目清單、提醒、自動值 ----------------
 function dutyEscape(text) {
   return String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -376,7 +438,7 @@ function applyDutyRulesToCards() {
   const ctx = dutyStoreContext(shop, shift, data);
   const version = getDutyVersionForDate(ctx.date);
   report.classList.toggle('duty-rules-active', Boolean(version));
-  if (!version) return;
+  if (!version) { report.querySelectorAll('.duty-hidden').forEach(el => el.classList.remove('duty-hidden')); return; }
 
   // 卡片順序依規範（舊科目放最後並隱藏）
   if (typeof V82_NUMBERED_SUBJECT_ORDER !== 'undefined') {
@@ -428,8 +490,12 @@ function applyDutyRulesToCards() {
       items.forEach(it => { const box = document.getElementById(dutyItemFieldId(subject.id, it.key)); if (box && document.activeElement !== box) box.checked = data[box.id] === true; });
     }
 
-    // 隱藏新版不需要的欄位
-    (subject.hideInputs || []).forEach(id => { const input = document.getElementById(id); const wrap = input?.closest('.row > div') || input?.parentElement; if (wrap) wrap.style.display = 'none'; });
+    // 隱藏這個版本不需要的欄位（換到別的日期／版本時會再顯示回來）
+    dutyApplyHiddenInputs(card, subject.hideInputs || []);
+    // 原有的複製按鈕名稱跟著科目編號與名稱
+    const legacyCopy = card.querySelector(':scope > .copy-btn');
+    const copyLabel = `📋 複製【${subject.no} ${subject.title}】`;
+    if (legacyCopy && legacyCopy.textContent !== copyLabel) legacyCopy.textContent = copyLabel;
 
     // 依門市自動帶值（例：純取店自動「無寄件櫃」）
     (subject.auto || []).forEach(rule => {
@@ -487,6 +553,7 @@ window.DutyRules = {
   items: dutyApplicableItems,
   emoji: dutyNumberEmoji,
   retired: DUTY_RETIRED_SUBJECTS,
+  hideTarget: dutyHideTarget,
   refresh() { try { updateSubjectConfirmationUI(); } catch (error) { console.error(error); } },
   context: dutyStoreContext,
   render: renderDutyTemplate,
